@@ -1,0 +1,133 @@
+<!-- cspell:disable -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExcelGrid JS – ระบบเบิก / ปลอดสินเชื่อบ้าน</title>
+
+<!-- ExcelGrid Library -->
+<link rel="stylesheet" href="../lib/excel-grid.css">
+
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, 'Noto Sans Thai', sans-serif;
+    font-size: 13px;
+    background: #1a237e;
+    color: #222;
+    margin: 0;
+  }
+  .page-wrap  { padding: 14px 16px; }
+  .page-title { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+  .page-sub   { font-size: 12px; color: #9fa8da; margin-bottom: 10px; }
+  .page-sub code { background: rgba(255,255,255,.12); color: #c5cae9; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="page-wrap">
+  <div class="page-title">ระบบเบิก / ปลอดสินเชื่อบ้าน</div>
+  <div class="page-sub">
+    ดับเบิลคลิก / Enter เพื่อแก้ไข &nbsp;·&nbsp;
+    ลากมุมขวาล่างเพื่อ Fill &nbsp;·&nbsp;
+    พิมพ์ <code>=</code> นำหน้าสำหรับสูตร เช่น <code>=LOAN_AMOUNT/INSTALLMENTS</code> &nbsp;·&nbsp;
+    คลิก ⋮ บน header เพื่อตั้งค่าคอลัมน์
+  </div>
+
+  <!-- Grid host: give it a fixed height and flex layout -->
+  <div id="grid-host" style="height: 600px; display: flex; flex-direction: column;"></div>
+</div>
+
+<!-- ExcelGrid Library -->
+<script src="../lib/excel-grid.js"></script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   Column Definitions
+═══════════════════════════════════════════════════════════════════ */
+var COLUMNS = [
+  { key: 'HOUSE_NO',     label: 'บ้านเลขที่',     type: 'text',     width: 90,  editable: false },
+  { key: 'BORROWER',     label: 'ชื่อผู้กู้',      type: 'text',     width: 155 },
+  { key: 'HOUSE_VALUE',  label: 'มูลค่าบ้าน',      type: 'currency', width: 130, align: 'right' },
+  { key: 'LOAN_AMOUNT',  label: 'วงเงินกู้',        type: 'currency', width: 130, align: 'right' },
+  { key: 'INSTALLMENTS', label: 'จำนวนงวด',         type: 'integer',  width: 90,  align: 'center' },
+  { key: 'INST_AMOUNT',  label: 'ยอดเบิก/งวด',      type: 'currency', width: 130, align: 'right' },
+  { key: 'PAID_COUNT',   label: 'งวดที่เบิกแล้ว',  type: 'integer',  width: 110, align: 'center' },
+  { key: 'PAID_AMOUNT',  label: 'ยอดเบิกสะสม',      type: 'currency', width: 130, align: 'right' },
+  { key: 'REMAIN',       label: 'ยอดคงเหลือ',       type: 'currency', width: 130, align: 'right' },
+  { key: 'PCT',          label: '% เบิก',            type: 'percent',  width: 80,  align: 'right' },
+  {
+    key: 'STATUS', label: 'สถานะ', type: 'dropdown', width: 135,
+    options: [
+      { value: 'รอเบิก',       label: '🕐 รอเบิก' },
+      { value: 'กำลังเบิก',   label: '🔄 กำลังเบิก' },
+      { value: 'เบิกครบ',      label: '✅ เบิกครบ' },
+      { value: 'ปลอดสินเชื่อ', label: '🏆 ปลอดสินเชื่อ' }
+    ]
+  },
+  { key: 'REMARK', label: 'หมายเหตุ', type: 'text', width: 180 }
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   Sample Data  (formula strings evaluated by the grid engine)
+═══════════════════════════════════════════════════════════════════ */
+function mkRow(no, name, hv, la, inst, pc, status, remark) {
+  return {
+    HOUSE_NO:     no,
+    BORROWER:     name,
+    HOUSE_VALUE:  hv,
+    LOAN_AMOUNT:  la,
+    INSTALLMENTS: inst,
+    INST_AMOUNT:  '=IF(INSTALLMENTS>0,LOAN_AMOUNT/INSTALLMENTS,0)',
+    PAID_COUNT:   pc,
+    PAID_AMOUNT:  '=INST_AMOUNT*PAID_COUNT',
+    REMAIN:       '=LOAN_AMOUNT-PAID_AMOUNT',
+    PCT:          '=ROUND(IF(LOAN_AMOUNT>0,PAID_AMOUNT/LOAN_AMOUNT*100,0),2)',
+    STATUS:       status,
+    REMARK:       remark || ''
+  };
+}
+
+var DATA = [
+  mkRow('1/1', 'สมชาย ใจดี',          2500000, 2000000, 20, 8,  'กำลังเบิก'),
+  mkRow('1/2', 'วิภา สุขสบาย',        1800000, 1500000, 15, 15, 'เบิกครบ',       'โอนกรรมสิทธิ์แล้ว'),
+  mkRow('1/3', 'ประยุทธ แก้วมณี',     3200000, 2800000, 30, 5,  'กำลังเบิก'),
+  mkRow('1/4', 'นิดา พรมมา',          1500000, 1200000, 10, 10, 'ปลอดสินเชื่อ',  'ปลอดสินเชื่อ ม.ค. 68'),
+  mkRow('2/1', 'ธนวัฒน์ มั่งมี',      4500000, 4000000, 40, 3,  'กำลังเบิก'),
+  mkRow('2/2', 'ศิริพร ทองดี',        2200000, 1900000, 20, 0,  'รอเบิก',        'รอเอกสาร'),
+  mkRow('2/3', 'บุญมา หาญกล้า',       2800000, 2400000, 24, 12, 'กำลังเบิก'),
+  mkRow('2/4', 'กนกวรรณ สกุลดี',      1600000, 1350000, 5,  5,  'ปลอดสินเชื่อ'),
+  mkRow('3/1', 'อนุชา ยิ้มแย้ม',      5000000, 4500000, 50, 10, 'กำลังเบิก'),
+  mkRow('3/2', 'เบญจมาศ รุ่งเรือง',   2100000, 1800000, 18, 0,  'รอเบิก',        'รอสัญญาธนาคาร'),
+  mkRow('3/3', 'มานะ ขยันทำ',         3500000, 3100000, 30, 30, 'ปลอดสินเชื่อ', 'ปลอดสินเชื่อแล้ว'),
+  mkRow('3/4', 'ลัดดาวัลย์ สุวรรณ',   2700000, 2300000, 25, 7,  'กำลังเบิก'),
+  mkRow('4/1', 'ชัยวัฒน์ เจริญพร',    6000000, 5500000, 60, 1,  'กำลังเบิก'),
+  mkRow('4/2', 'สุนีย์ แสนดี',        1950000, 1650000, 12, 6,  'กำลังเบิก'),
+  mkRow('4/3', 'ไพบูลย์ ทรัพย์สิน',  2400000, 2100000, 20, 20, 'เบิกครบ',       'รอดำเนินการปลอด'),
+  mkRow('5/1', 'รัตนา ชัยดี',         3800000, 3400000, 35, 0,  'รอเบิก',        'อยู่ระหว่างตรวจสอบ')
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   Initialize grid
+═══════════════════════════════════════════════════════════════════ */
+var grid = new ExcelGrid('grid-host', {
+  columns: COLUMNS,
+  data:    DATA,
+  options: {
+    rowHeight   : 28,
+    overscan    : 6,
+    showRowNums : true,
+    freezeCols  : 2,    // freeze บ้านเลขที่ + ชื่อผู้กู้
+    showSummary : true  // แถวสรุปยอดด้านล่าง
+  },
+  onSave: function(changes) {
+    console.log('[onSave] inserted:', changes.inserted.length,
+                '  updated:', changes.updated.length,
+                '  deleted:', changes.deleted.length);
+    // POST to your API here:
+    // fetch('/api/grid/save', { method:'POST', body: JSON.stringify(changes) });
+  }
+});
+</script>
+</body>
+</html>
