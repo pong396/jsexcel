@@ -309,8 +309,16 @@
   outline-offset: -1px;
 }
 
-/* Formula cell */
-.eg-cell.has-formula .eg-cell-inner { color: #0066cc; }
+/* Formula cell — read-only, shown in blue with italic indicator */
+.eg-cell.has-formula { cursor: default; }
+.eg-cell.has-formula .eg-cell-inner { color: #0066cc; font-style: italic; }
+.eg-cell.has-formula::after {
+  content: 'f';
+  font-size: 8px; font-weight: 700; font-style: italic;
+  color: var(--eg-green); opacity: .7;
+  position: absolute; top: 1px; left: 2px;
+  pointer-events: none; line-height: 1;
+}
 
 /* Cell-level state */
 .eg-cell.cell-mod    { background: rgba(255,235,100,.35) !important; }
